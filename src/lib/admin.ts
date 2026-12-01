@@ -67,6 +67,8 @@ export async function getStoreAdmin(id: number) {
 export async function saveStore(id: number | null, form: FormData): Promise<{ id: number } | { error: string }> {
   const name = str(form.get('name'));
   if (!name) return { error: 'Informe o nome da loja.' };
+  const logoCheck = await checkLogoFile(form);
+  if (logoCheck) return { error: logoCheck };
   const slug = slugify(str(form.get('slug')) || name);
   const dup = await query('SELECT id FROM stores WHERE slug = ? AND id <> ?', [slug, id ?? 0]);
   if (dup[0]) return { error: `Já existe uma loja com o endereço /cupom-desconto/${slug}.` };
@@ -93,6 +95,7 @@ export async function saveStore(id: number | null, form: FormData): Promise<{ id
     if (err?.code === 'ER_DUP_ENTRY') return { error: 'Já existe uma loja com esse MID nessa rede.' };
     throw err;
   }
+  await saveLogoUpload(id!, form);
   await exec('DELETE FROM store_categories WHERE store_id = ?', [id]);
   for (const c of form.getAll('categories')) {
     await exec('INSERT IGNORE INTO store_categories (store_id, category_id) VALUES (?, ?)', [id, Number(c)]);
@@ -100,6 +103,51 @@ export async function saveStore(id: number | null, form: FormData): Promise<{ id
   clearCache();
   if (bool(form.get('active'))) void pingIndexNow([`/cupom-desconto/${slug}`]); // avisa Bing/Yandex sem travar o salvar
   return { id: id! };
+}
+
+/* ---------- Logo enviado pelo admin ---------- */
+const LOGO_MAX_BYTES = 500_000;
+
+/** Descobre o tipo pelo conteúdo do arquivo (não confia na extensão nem no navegador). */
+function sniffImage(buf: Buffer): string | null {
+  if (buf.length > 8 && buf.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return 'image/png';
+  if (buf.length > 3 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return 'image/jpeg';
+  if (buf.length > 12 && buf.toString('ascii', 0, 4) === 'RIFF' && buf.toString('ascii', 8, 12) === 'WEBP') return 'image/webp';
+  const head = buf.subarray(0, 2000).toString('utf8').replace(/^\uFEFF/, '').trimStart();
+  if (/^(<\?xml[^>]*>\s*)?(<!--[\s\S]*?-->\s*)*(<!DOCTYPE[^>]*>\s*)?<svg[\s>]/i.test(head)) return 'image/svg+xml';
+  return null;
+}
+
+/**
+ * Logo enviado no formulário da loja: grava em store_logos (servido em /logo/{id}) e aponta logo_url para lá.
+ * O ?v= muda a cada envio para o navegador não mostrar o logo antigo do cache.
+ * "Remover logo" deixa um registro vazio, para a busca automática de ícones não colocar o favicon de volta.
+ */
+async function checkLogoFile(form: FormData): Promise<string | null> {
+  const file = form.get('logo_file');
+  if (!file || typeof file === 'string' || file.size === 0) return null;
+  if (file.size > LOGO_MAX_BYTES) return 'O logo pode ter no máximo 500 KB.';
+  if (!sniffImage(Buffer.from(await file.arrayBuffer()))) return 'Envie o logo em PNG, JPG, WebP ou SVG.';
+  return null;
+}
+
+async function saveLogoUpload(id: number, form: FormData): Promise<void> {
+  const file = form.get('logo_file');
+  if (file && typeof file !== 'string' && file.size > 0) {
+    const data = Buffer.from(await file.arrayBuffer());
+    const mime = sniffImage(data)!;
+    await exec(
+      'INSERT INTO store_logos (store_id, mime, data, source_url) VALUES (?,?,?,?) ON DUPLICATE KEY UPDATE mime=VALUES(mime), data=VALUES(data), source_url=VALUES(source_url)',
+      [id, mime, data, 'upload'],
+    );
+    await exec('UPDATE stores SET logo_url=? WHERE id=?', [`/logo/${id}?v=${Date.now().toString(36)}`, id]);
+  } else if (form.get('logo_remove')) {
+    await exec(
+      "INSERT INTO store_logos (store_id, mime, data, source_url) VALUES (?, 'none', '', 'removido') ON DUPLICATE KEY UPDATE mime='none', data='', source_url='removido'",
+      [id],
+    );
+    await exec('UPDATE stores SET logo_url=NULL WHERE id=?', [id]);
+  }
 }
 
 /* ---------- Cupons ---------- */
