@@ -42,8 +42,14 @@ export function hasDatabase(): boolean {
 
 export function getPool(): mysql.Pool {
   if (!pool) {
+    const c = cfg();
+    // Desde o mysql2 3.26, login com caching_sha2_password sem TLS falha
+    // (PUBLIC_KEY_RETRIEVAL_NOT_ALLOWED), por exemplo depois que o MySQL reinicia.
+    // Com o banco na mesma máquina não há como interceptar a conexão, então liberamos só nesse caso.
+    const local = ['127.0.0.1', 'localhost', '::1'].includes(String(c.host));
     pool = mysql.createPool({
-      ...cfg(),
+      ...c,
+      ...(local ? { allowPublicKeyRetrieval: true } : {}),
       connectionLimit: 5,
       timezone: 'Z',
       charset: 'utf8mb4',
