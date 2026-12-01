@@ -36,12 +36,22 @@ const flash = Astro.url.searchParams.get('ok') ? 'Loja salva. A página pública
       </div>
     )}
   </div>
-  <form method="post" class="grid card">
+  <form method="post" class="grid card" enctype="multipart/form-data">
     <label>Nome da loja<input type="text" name="name" value={store.name} required /></label>
     <label>Endereço da página <small>/cupom-desconto/<b>{store.slug || '…'}</b>. Evite mudar depois de publicada: perde posição no Google.</small>
       <input type="text" name="slug" value={store.slug} placeholder="gerado a partir do nome" /></label>
     <label>Site da loja<input type="url" name="website_url" value={store.website_url} placeholder="https://www.loja.com.br" /></label>
-    <label>Logo (URL da imagem)<input type="url" name="logo_url" value={store.logo_url} /></label>
+    <div class="full logo-field">
+      <div class="logo-prev" style={`background:${store.brand_color || '#4F2EF0'}`}>
+        {store.logo_url ? <img src={store.logo_url} alt="" /> : <span>sem logo</span>}
+      </div>
+      <div class="grid" style="gap:10px;flex:1">
+        <label>Enviar logo <small>Quadrado, 256×256 px (PNG, WebP ou SVG), até 500 KB. Aparece num quadrado de cantos arredondados, de 36 a 104 px.</small>
+          <input type="file" name="logo_file" accept="image/png,image/jpeg,image/webp,image/svg+xml" /></label>
+        <label>Ou URL do logo <small>Deixe como está se for enviar arquivo.</small><input type="text" name="logo_url" value={store.logo_url} /></label>
+        {store.logo_url && <label class="check"><input type="checkbox" name="logo_remove" /> Remover logo (volta para as iniciais na cor da marca)</label>}
+      </div>
+    </div>
     <label>Cor da marca <small>Fundo do topo da página da loja e do monograma quando não há logo.</small><input type="color" name="brand_color" value={store.brand_color || '#4F2EF0'} style="height:40px;padding:2px" /></label>
     <label>Rede de afiliados
       <select name="network">
@@ -65,4 +75,9 @@ const flash = Astro.url.searchParams.get('ok') ? 'Loja salva. A página pública
     </div>
     <div class="full row"><button class="btn" type="submit">Salvar loja</button><a class="btn ghost" href="/admin/lojas">Voltar</a></div>
   </form>
+  <style>
+    .logo-field { display: flex; gap: 18px; align-items: flex-start; }
+    .logo-prev { width: 104px; height: 104px; border-radius: 29px; overflow: hidden; display: grid; place-items: center; flex-shrink: 0; color: #fff; font-size: .8rem; }
+    .logo-prev img { width: 100%; height: 100%; object-fit: contain; background: #fff; }
+  </style>
 </Admin>
