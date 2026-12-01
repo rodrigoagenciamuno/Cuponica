@@ -11,6 +11,7 @@ import { getPool, hasDatabase, query } from './db';
 import { logCronRun } from './cronlog';
 import { syncConversions, syncCoupons, syncPartnerships } from './rakuten';
 import { pingIndexNow } from './indexnow';
+import { syncLogos } from './logos';
 
 export async function runSyncCupons(request?: Request) {
   let partnerships: unknown;
@@ -48,10 +49,24 @@ export async function runSyncConversoes(days: number, request?: Request) {
   }
 }
 
+export async function runSyncLogos(request?: Request) {
+  try {
+    const result = await syncLogos();
+    console.log('[sync] logos', result);
+    await logCronRun('logos', true, result, request);
+    return { ok: true, ...result };
+  } catch (err: any) {
+    console.error('[sync] logos falhou', err);
+    await logCronRun('logos', false, String(err?.message || err), request);
+    return { ok: false, error: String(err?.message || err) };
+  }
+}
+
 /* ---------- Agendador interno ---------- */
 const SCHEDULE = [
   { job: 'sync-cupons', everyMin: 120, run: () => runSyncCupons() },
   { job: 'sync-conversoes', everyMin: 24 * 60, run: () => runSyncConversoes(14) },
+  { job: 'logos', everyMin: 60, run: () => runSyncLogos() },
 ];
 const RETRY_AFTER_FAIL_MIN = 30;
 let lastCheck = 0;

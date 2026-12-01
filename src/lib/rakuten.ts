@@ -79,7 +79,10 @@ export function discountLabel(s: string | null): string | null {
 export function cleanStoreName(raw: string): string {
   let name = String(raw).trim();
   for (let i = 0; i < 3; i++) {
-    const next = name.replace(/[\s\-–|]+(BR|WL|Brasil|Brazil|Brazilian|LATAM|BRL|Affiliate|Afiliados?)$/i, '').trim();
+    const next = name
+      .replace(/[\s\-–|]+(BR|WL|Brasil|Brazil|Brazilian|LATAM|BRL|Affiliate|Afiliados?)$/i, '')
+      .replace(/\s+[-–|]\s*[a-z0-9]{1,2}$/i, '') // "Web Continental - n"
+      .trim();
     if (next === name || !next) break;
     name = next;
   }
