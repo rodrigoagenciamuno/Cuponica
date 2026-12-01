@@ -40,7 +40,7 @@ export function hasDatabase(): boolean {
   return Boolean(c.host && c.database);
 }
 
-function getPool(): mysql.Pool {
+export function getPool(): mysql.Pool {
   if (!pool) {
     pool = mysql.createPool({
       ...cfg(),
