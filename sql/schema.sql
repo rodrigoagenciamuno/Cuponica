@@ -107,3 +107,12 @@ CREATE TABLE IF NOT EXISTS cron_runs (
   created_at  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   KEY idx_job_time (job, created_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Logos das lojas, baixados do site de cada loja e servidos pelo próprio domínio em /logo/{id}.
+CREATE TABLE IF NOT EXISTS store_logos (
+  store_id    INT UNSIGNED PRIMARY KEY,
+  mime        VARCHAR(60) NOT NULL,
+  data        MEDIUMBLOB NOT NULL,
+  source_url  VARCHAR(500) NULL,
+  updated_at  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB;
