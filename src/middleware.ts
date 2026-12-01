@@ -1,9 +1,11 @@
 import { defineMiddleware } from 'astro:middleware';
 import { isAdmin } from './lib/auth';
+import { scheduleTick } from './lib/jobs';
 
 export const onRequest = defineMiddleware(async (ctx, next) => {
   const url = ctx.url;
   const path = url.pathname;
+  scheduleTick(); // agendador interno do sync com a Rakuten (não atrasa a resposta)
 
   /* ---------- Domínio único: www → sem www (301) ----------
      Sem isso, www.cuponica.com.br responde 200 com conteúdo duplicado e o

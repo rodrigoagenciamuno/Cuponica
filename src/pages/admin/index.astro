@@ -40,7 +40,7 @@ const cronInfo = [
               : c.last && !c.last.ok && c.last.summary !== 'chave errada'
                 ? `Última execução falhou: ${String(c.last.summary).slice(0, 160)}`
                 : !c.lastOk
-                  ? 'Nunca rodou: o cron do hPanel não está chamando o site.'
+                  ? 'Ainda não rodou.'
                   : atrasado
                     ? `Parado: sem execução com sucesso há mais de ${limite}h.`
                     : 'Funcionando';
